@@ -1,0 +1,49 @@
+package com.simada.ingest.calc;
+
+import com.simada.ingest.dto.CsvRowDTO;
+
+public class LoadCalculator {
+
+    public static class Result {
+        public Double loadSrpe;     // pode ser null
+        public Double loadPlSim;    // pode ser null
+        public Double loadEffective;
+        public String  loadSource;  // "SRPE" ou "PL_SIM"
+        public String  paramsJson;  // {"alpha":1,"beta":3,"gamma":5}
+        public String  formulaVersion = "v1.0";
+    }
+
+    // α=1, β=3, γ=5 (fixos por enquanto)
+    private static final double ALPHA = 0.111;
+    private static final double BETA  = 0.333;
+    private static final double GAMMA = 0.553;
+
+    public static Result compute(CsvRowDTO row) {
+        Result r = new Result();
+
+        // sRPE se RPE presente
+        if (row.rpe != null && row.durationMin != null) {
+            r.loadSrpe = row.rpe * row.durationMin;
+        }
+
+        double dist = nz(row.totalDistanceM);
+        int acc = nz(row.numAccExpl);
+        int dec = nz(row.numDecExpl);
+        int sprints = nz(row.sprints);
+        r.loadPlSim = ALPHA * dist + BETA * (acc + dec) + GAMMA * sprints;
+
+        if (r.loadSrpe != null) {
+            r.loadEffective = r.loadSrpe;
+            r.loadSource = "SRPE";
+        } else {
+            r.loadEffective = r.loadPlSim;
+            r.loadSource = "PL_SIM";
+        }
+
+        r.paramsJson = "{\"alpha\":0.111,\"beta\":0.333,\"gamma\":0.553}";
+        return r;
+    }
+
+    private static double nz(Double v) { return v == null ? 0d : v; }
+    private static int nz(Integer v) { return v == null ? 0 : v; }
+}
